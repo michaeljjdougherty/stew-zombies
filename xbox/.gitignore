@@ -1,0 +1,9 @@
+# staged copy of the game (tools/xbox/stage-web.mjs) and build output
+StewZombies/web/
+StewZombies/bin/
+StewZombies/obj/
+StewZombies/AppPackages/
+StewZombies/BundleArtifacts/
+*.user
+.vs/
+*.pfx

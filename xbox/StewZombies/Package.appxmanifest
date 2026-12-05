@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Identity Name/Publisher are placeholders for sideloading on a dev-mode Xbox.
+  Before a playtest or release, replace them with the values Partner Center
+  gives the game (Visual Studio: Project > Publish > Associate App with the Store).
+  Version: the last part stays 0; the third tracks the web game's version.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  IgnorableNamespaces="uap">
+
+  <Identity Name="TigerFishInteractive.StewZombies" Publisher="CN=StewZombiesDev" Version="1.0.113.0" />
+
+  <Properties>
+    <DisplayName>Stew Zombies</DisplayName>
+    <PublisherDisplayName>Tiger Fish Interactive</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="x-generate"/>
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="StewZombies.App">
+      <uap:VisualElements
+        DisplayName="Stew Zombies"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png"
+        Description="Stew Zombies 2.0: round-based zombie survival."
+        BackgroundColor="#0c0a08">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="Stew Zombies"/>
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0c0a08"/>
+        <uap:InitialRotationPreference>
+          <uap:Rotation Preference="landscape"/>
+        </uap:InitialRotationPreference>
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- online co-op (PeerJS/WebRTC), careers and leaderboards (Firebase) -->
+    <Capability Name="internetClient" />
+    <Capability Name="internetClientServer" />
+  </Capabilities>
+</Package>
