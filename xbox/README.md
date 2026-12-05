@@ -38,7 +38,7 @@ play doesn't.
 ## Building
 
 **From a Mac (or anywhere):** GitHub, then **Actions**, then **Xbox package**,
-then **Run workflow**. After about 15 to 25 minutes, download
+then **Run workflow**. After about 5 minutes, download
 **StewZombies-xbox** from the run's Artifacts. It holds:
 
 - the `.msix` package;
