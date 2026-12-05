@@ -26,6 +26,7 @@ for (const m of csproj.matchAll(/<(?:Compile|Page|ApplicationDefinition|AppxMani
 const manifest = fs.readFileSync(path.join(APP, 'Package.appxmanifest'), 'utf8');
 for (const m of manifest.matchAll(/(?:Logo="|Image="|<Logo>)([^"<]+)/g)) check(fs.existsSync(path.join(APP, m[1].replace(/\\/g, '/'))), `manifest image exists: ${m[1]}`);
 check(/<Identity Name="[^"]+" Publisher="CN=[^"]+" Version="\d+\.\d+\.\d+\.0"/.test(manifest), 'manifest identity and version are well formed');
+check(/<mp:PhoneIdentity /.test(manifest), 'manifest has the PhoneIdentity the packaging tools require');
 check(/Name="internetClient"/.test(manifest), 'manifest allows the internet (online play, careers)');
 const page = fs.readFileSync(path.join(APP, 'MainPage.xaml.cs'), 'utf8');
 check(/autoplay-policy=no-user-gesture-required/.test(page), 'host lets sound start without a click');

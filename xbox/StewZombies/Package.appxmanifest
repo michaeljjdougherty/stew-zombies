@@ -7,10 +7,13 @@
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-  IgnorableNamespaces="uap">
+  IgnorableNamespaces="uap mp">
 
   <Identity Name="TigerFishInteractive.StewZombies" Publisher="CN=StewZombiesDev" Version="1.0.113.0" />
+  <!-- required by the UWP packaging tools even though there's no phone version -->
+  <mp:PhoneIdentity PhoneProductId="28071074-78f7-46f9-a8cd-97883eba9908" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
     <DisplayName>Stew Zombies</DisplayName>
