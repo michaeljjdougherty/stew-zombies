@@ -1,0 +1,69 @@
+# Builds the Xbox / Windows app package (UWP + WebView2) on a Windows runner,
+# so it can be made without a Windows PC. Download "StewZombies-xbox" from the
+# run's Artifacts and install it on a dev-mode Xbox through Device Portal.
+# See xbox/README.md.
+name: Xbox package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'xbox/**'
+      - 'tools/xbox/**'
+      - '.github/workflows/xbox-package.yml'
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Stage the game (offline copy with three.js and PeerJS bundled)
+        run: node tools/xbox/stage-web.mjs
+
+      - name: Check the staged game
+        run: node tests/xbox_headless.mjs --no-stage --no-browser
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Make a test signing certificate (sideloading only)
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=StewZombiesDev" `
+            -KeyUsage DigitalSignature -FriendlyName "Stew Zombies test" `
+            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pw = ConvertTo-SecureString -String "stew-test" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath xbox\StewZombies\StewZombies_Test.pfx -Password $pw | Out-Null
+          Export-Certificate -Cert $cert -FilePath xbox\StewZombies\StewZombies_Test.cer | Out-Null
+          "THUMB=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build the package
+        shell: pwsh
+        run: >
+          msbuild xbox\StewZombies.sln /restore /m
+          /p:Configuration=Release /p:Platform=x64
+          /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
+          /p:AppxPackageSigningEnabled=true
+          /p:PackageCertificateKeyFile=StewZombies_Test.pfx
+          /p:PackageCertificatePassword=stew-test
+          /p:PackageCertificateThumbprint=$env:THUMB
+
+      - name: Collect the package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item -Recurse xbox\StewZombies\AppPackages\* out\
+          Copy-Item xbox\StewZombies\StewZombies_Test.cer out\
+          Get-ChildItem -Recurse out | Select-Object FullName, Length | Format-Table -AutoSize
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StewZombies-xbox
+          path: out
+          retention-days: 14
