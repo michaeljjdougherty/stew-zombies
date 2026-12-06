@@ -87,6 +87,13 @@ if (chromium) {
     if (u.startsWith(base)) return route.continue();
     outside.push(u); return route.abort();          // no internet, like a console offline
   });
+  // a fake controller the test can press, installed before the shim
+  await pg.addInitScript(() => {
+    const pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], timestamp: 0,
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    window.__testPad = pad;
+    navigator.getGamepads = () => [pad];
+  });
   await pg.addInitScript(shimSrc);
   await pg.goto(base + 'index.html?platform=xbox');
   let titleUp = false;
@@ -95,6 +102,49 @@ if (chromium) {
   check(await pg.evaluate(() => window.STEW_PLATFORM) === 'xbox', 'Xbox shim ran before the game');
   check(await pg.evaluate(() => getComputedStyle(document.getElementById('sound-hint')).display === 'none'), '"click for sound" hint is hidden on Xbox');
   check(await pg.evaluate(() => !!window.Peer), 'PeerJS loaded from the package');
+  // hold View and click both sticks: the performance counter appears
+  const setCombo = (on) => pg.evaluate((on) => { for (const i of [8, 10, 11]) window.__testPad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }, on);
+  await setCombo(true); await pg.waitForTimeout(400); await setCombo(false);
+  let perfText = '';
+  try { await pg.waitForSelector('#xbox-perf', { state: 'visible', timeout: 15000 }); perfText = await pg.textContent('#xbox-perf'); } catch {}
+  check(/FPS [\d.]+/.test(perfText) && /JS heap/.test(perfText) && /GPU /.test(perfText), 'View + both sticks shows the performance counter');
+  if (perfText) console.log('     ' + perfText.split('\n').join(' | '));
+  await setCombo(true); await pg.waitForTimeout(400); await setCombo(false); await pg.waitForTimeout(200);
+  check(await pg.evaluate(() => document.getElementById('xbox-perf').style.display === 'none'), 'the same combo hides it again');
+
+  // online: two copies of the packaged game connect through the bundled PeerJS
+  // (against a local PeerJS server, since the test box can't reach peerjs.com)
+  let PeerServer = null;
+  if (process.env.XBOX_PEER_MODULE) { try { ({ PeerServer } = createRequire(import.meta.url)(process.env.XBOX_PEER_MODULE)); } catch (e) { console.log('skip online check: ' + e.message); } }
+  else console.log('skip online check (set XBOX_PEER_MODULE to the path of the npm "peer" package)');
+  if (PeerServer) {
+    let srv = null;
+    await new Promise((r) => { PeerServer({ port: 0, host: '127.0.0.1', path: '/' }, (s) => { srv = s; r(); }); setTimeout(r, 5000); });
+    const port = srv ? srv.address().port : 0;
+    const pg2 = await browser.newPage();
+    // the friend only needs the bundled PeerJS (a second full game is too slow on this test box's software GPU)
+    await pg2.goto(base + 'assets/ui/tigerfish.png');
+    await pg2.addScriptTag({ url: base + 'vendor/peerjs.min.js' });
+    await pg2.waitForFunction(() => !!window.Peer, null, { timeout: 30000 });
+    const opts = { host: '127.0.0.1', port, path: '/', secure: false, config: { iceServers: [] } };
+    const hostP = pg.evaluate((o) => new Promise((res, rej) => {
+      const p = new window.Peer('stew-zombies-TEST', o);
+      p.on('error', (e) => rej(String(e.type || e)));
+      p.on('connection', (c) => c.on('data', (d) => { c.send({ echo: d.hi }); setTimeout(() => res('got ' + d.hi), 200); }));
+      p.on('open', () => { window.__hostReady = true; });
+    }), opts);
+    await pg.waitForFunction(() => window.__hostReady, null, { timeout: 15000 }).catch(() => {});
+    const joinRes = await pg2.evaluate((o) => new Promise((res, rej) => {
+      const p = new window.Peer(o);
+      p.on('error', (e) => rej(String(e.type || e)));
+      p.on('open', () => { const c = p.connect('stew-zombies-TEST', { reliable: true }); c.on('open', () => c.send({ hi: 'from friend' })); c.on('data', (d) => res(d.echo)); });
+      setTimeout(() => rej('timeout'), 20000);
+    }), opts).catch((e) => 'error: ' + e);
+    const hostRes = await Promise.race([hostP, new Promise((r) => setTimeout(() => r('timeout'), 5000))]).catch((e) => 'error: ' + e);
+    check(joinRes === 'from friend' && hostRes === 'got from friend', `the packaged game hosts and a friend joins over WebRTC (host: ${hostRes}, friend: ${joinRes})`);
+    await pg2.close();
+    if (srv) { srv.closeAllConnections && srv.closeAllConnections(); srv.close(); }
+  }
   const cdn = outside.filter((u) => /jsdelivr|unpkg/.test(u));
   check(cdn.length === 0, 'no CDN requests' + (cdn.length ? ': ' + cdn.join(', ') : ''));
   check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));

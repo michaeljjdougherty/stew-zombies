@@ -23,12 +23,12 @@ same `src/` and `assets/`.
 | `StewZombies.sln`, `StewZombies/StewZombies.csproj` | The UWP app (C#, WinUI 2 WebView2, x64). |
 | `StewZombies/App.xaml.cs` | Draws edge to edge on the TV, stops the controller turning into a mouse cursor, and keeps B from quitting the app. |
 | `StewZombies/MainPage.xaml.cs` | Serves the game from the package at `https://stewzombies.example/` and turns off the "click for sound" block. It also turns off context menus, zoom, pop-ups and dev tools, and reloads if the browser process crashes. |
-| `StewZombies/xbox-shim.js` | Runs before the game: sets `window.STEW_PLATFORM = 'xbox'`, hides the cursor and the mouse/sound hints. |
+| `StewZombies/xbox-shim.js` | Runs before the game: sets `window.STEW_PLATFORM = 'xbox'`, hides the cursor and the mouse/sound hints, and adds the performance counter. |
 | `StewZombies/Package.appxmanifest` | App identity, tiles and version. The identity is a placeholder until Partner Center assigns the real one. |
 | `StewZombies/Assets/` | Tile and splash images (`tools/xbox/make-tiles.py`). |
 | `../tools/xbox/stage-web.mjs` | Copies the game into `StewZombies/web/` (not checked in) and bundles three.js and PeerJS, so it loads with no CDN. |
 | `../.github/workflows/xbox-package.yml` | Builds a signed test package on a Windows runner. No Windows PC is needed. |
-| `../tests/xbox_headless.mjs` | Checks the project, stages the game and loads it in a browser with the internet cut off. |
+| `../tests/xbox_headless.mjs` | Checks the project, stages the game and loads it in a browser with the internet cut off. It also tries the performance counter with a fake controller. With `XBOX_PEER_MODULE` pointing at the npm `peer` package, it checks that the packaged game can host an online game over WebRTC. |
 
 Careers and settings are saved in the app's own storage under
 `stewzombies.example`. **Never change that host name** once anyone has a
@@ -62,12 +62,25 @@ older build.
    `Dependencies/x64` (WinUI, VCLibs, .NET Native).
 3. Launch **Stew Zombies** from Dev Home's app list.
 
+## Performance counter
+
+Hold **View** and click **both sticks** (LS + RS) to show or hide a counter in
+the top-left corner. It shows:
+
+- fps, the 1% low and the slowest frame;
+- JavaScript memory;
+- the canvas size;
+- the GPU.
+
+It works on any screen, separately from Settings › Show FPS. Note the numbers
+for each map and graphics preset.
+
 ## Things to check on the console
 
 - [ ] Sound plays from the title screen without pressing anything.
 - [ ] The controller works in every menu and in game, and B never quits the app.
 - [ ] The HUD isn't cut off at the TV's edges.
-- [ ] Frame rate and memory on each map. The Crust is the heaviest. Try the graphics presets.
+- [ ] Frame rate and memory on each map, using the performance counter. The Crust is the heaviest. Try the graphics presets.
 - [ ] Career sign-in, leaderboards, and online co-op with a PC player.
 - [ ] Menu text that only mentions keyboard or mouse.
 
