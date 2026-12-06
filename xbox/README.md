@@ -23,12 +23,12 @@ same `src/` and `assets/`.
 | `StewZombies.sln`, `StewZombies/StewZombies.csproj` | The UWP app (C#, WinUI 2 WebView2, x64). |
 | `StewZombies/App.xaml.cs` | Draws edge to edge on the TV, stops the controller turning into a mouse cursor, and keeps B from quitting the app. |
 | `StewZombies/MainPage.xaml.cs` | Serves the game from the package at `https://stewzombies.example/` and turns off the "click for sound" block. It also turns off context menus, zoom, pop-ups and dev tools, and reloads if the browser process crashes. |
-| `StewZombies/xbox-shim.js` | Runs before the game: sets `window.STEW_PLATFORM = 'xbox'`, hides the cursor and the mouse/sound hints, and adds the performance counter. |
+| `StewZombies/xbox-shim.js` | Runs before the game: sets `window.STEW_PLATFORM = 'xbox'`, hides the cursor and the mouse/sound hints, and adds the on-screen keyboard and the performance counter. |
 | `StewZombies/Package.appxmanifest` | App identity, tiles and version. The identity is a placeholder until Partner Center assigns the real one. |
 | `StewZombies/Assets/` | Tile and splash images (`tools/xbox/make-tiles.py`). |
 | `../tools/xbox/stage-web.mjs` | Copies the game into `StewZombies/web/` (not checked in) and bundles three.js and PeerJS, so it loads with no CDN. |
 | `../.github/workflows/xbox-package.yml` | Builds a signed test package on a Windows runner. No Windows PC is needed. |
-| `../tests/xbox_headless.mjs` | Checks the project, stages the game and loads it in a browser with the internet cut off. It also tries the performance counter with a fake controller. With `XBOX_PEER_MODULE` pointing at the npm `peer` package, it checks that the packaged game can host an online game over WebRTC. |
+| `../tests/xbox_headless.mjs` | Checks the project, stages the game and loads it in a browser with the internet cut off. It also tries the on-screen keyboard and the performance counter with a fake controller. With `XBOX_PEER_MODULE` pointing at the npm `peer` package, it checks that the packaged game can host an online game over WebRTC. |
 
 Careers and settings are saved in the app's own storage under
 `stewzombies.example`. **Never change that host name** once anyone has a
@@ -61,6 +61,26 @@ older build.
 2. **Home**, then **Add**. Pick the `.msix`, then add every file from
    `Dependencies/x64` (WinUI, VCLibs, .NET Native).
 3. Launch **Stew Zombies** from Dev Home's app list.
+
+## On-screen keyboard
+
+Press **A** on any text box to open a controller keyboard. That covers the
+username, PIN, online name, room code and developer code. PIN boxes get a
+number pad. While the keyboard is open, the game sees an idle controller, so
+your presses don't also hit menu buttons.
+
+| Button | Does |
+| --- | --- |
+| D-pad / left stick | Move |
+| A | Type the key |
+| X | Delete |
+| Y | Space |
+| LB | Caps |
+| LT / RT | Move the cursor |
+| B | Close, keeping what was typed |
+| Menu | Done |
+
+A USB keyboard plugged into the Xbox also works.
 
 ## Performance counter
 

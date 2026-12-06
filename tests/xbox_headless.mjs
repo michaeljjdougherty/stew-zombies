@@ -87,6 +87,65 @@ if (chromium) {
     if (u.startsWith(base)) return route.continue();
     outside.push(u); return route.abort();          // no internet, like a console offline
   });
+  // on-screen keyboard, on a light test page (run before the game loads: its software rendering here would starve this page's frames)
+  {
+    const kp = await browser.newPage();
+    await kp.route(base + '__kbtest.html', (r) => r.fulfill({ contentType: 'text/html', body:
+      '<!doctype html><body style="background:#111"><input id="name" type="text" maxlength="16" placeholder="Username">' +
+      '<input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN"><input id="chk" type="checkbox"><p id="log"></p></body>' }));
+    await kp.addInitScript(() => {
+      const pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], timestamp: 0,
+        buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      window.__testPad = pad;
+      navigator.getGamepads = () => [pad];
+    });
+    await kp.addInitScript(shimSrc);
+    await kp.goto(base + '__kbtest.html');
+    const tap = async (i) => {
+      await kp.evaluate((i) => { window.__testPad.buttons[i] = { pressed: true, value: 1 }; }, i);
+      await kp.waitForTimeout(80);
+      await kp.evaluate((i) => { window.__testPad.buttons[i] = { pressed: false, value: 0 }; }, i);
+      await kp.waitForTimeout(80);
+    };
+    const A = 0, B = 1, X = 2, Y = 3, LB = 4, MENU = 9, UP = 12, DOWN = 13, RIGHT = 15;
+    // the game's menus press a text box with a synthetic click (as menunav.js does)
+    await kp.evaluate(() => document.getElementById('name').click());
+    check(await kp.evaluate(() => window.__xboxKeyboard.isOpen() && !!document.getElementById('xbox-kb')), 'A on a text box opens the on-screen keyboard');
+    // (RT only moves the cursor, already at the end, so this press types nothing)
+    await kp.evaluate(() => { window.__testPad.buttons[7] = { pressed: true, value: 1 }; });
+    await kp.waitForTimeout(80);
+    check(await kp.evaluate(() => navigator.getGamepads()[0].buttons[7].pressed === false), 'while it is open the game sees an idle controller');
+    await kp.evaluate(() => { window.__testPad.buttons[7] = { pressed: false, value: 0 }; });
+    await kp.waitForTimeout(80);
+    // type "Q", space, "w" then delete it: row 1 is q..p
+    await tap(LB);            // caps on
+    await tap(DOWN); await tap(A);    // Q
+    await tap(LB);            // caps off
+    await tap(Y);             // space
+    await tap(RIGHT); await tap(A);   // w
+    await tap(A); await tap(X);       // w, then delete it
+    check(await kp.evaluate(() => document.getElementById('name').value) === 'Q w', 'typing with A, caps on LB, space on Y and delete on X (got "' + await kp.evaluate(() => document.getElementById('name').value) + '")');
+    await tap(MENU);
+    check(await kp.evaluate(() => !window.__xboxKeyboard.isOpen() && !document.getElementById('xbox-kb')), 'Menu closes it');
+    check(await kp.evaluate(() => document.activeElement.id) === 'name', 'focus goes back to the text box');
+    // PIN: digit pad, max length respected, B closes and keeps what was typed
+    await kp.evaluate(() => document.getElementById('pin').click());
+    check(await kp.evaluate(() => document.querySelectorAll('#xbox-kb .kb-key').length) === 12, 'a PIN box gets the number pad');
+    for (let i = 0; i < 6; i++) await tap(A);   // "1" six times, the box holds 4
+    check(await kp.evaluate(() => document.getElementById('pin').value) === '1111', 'max length is respected');
+    check(await kp.evaluate(() => document.querySelector('#xbox-kb .kb-field').textContent) === '••••', 'PIN is shown as dots');
+    await kp.evaluate(() => { window.__testPad.buttons[1] = { pressed: true, value: 1 }; });
+    await kp.waitForTimeout(80);
+    check(await kp.evaluate(() => !window.__xboxKeyboard.isOpen()), 'B closes it');
+    check(await kp.evaluate(() => navigator.getGamepads()[0].buttons[1].pressed === false), 'the B that closed it never reaches the game');
+    await kp.evaluate(() => { window.__testPad.buttons[1] = { pressed: false, value: 0 }; });
+    await kp.waitForTimeout(80);
+    check(await kp.evaluate(() => navigator.getGamepads()[0] === window.__testPad), 'once let go, the game gets the controller back');
+    await kp.evaluate(() => document.getElementById('chk').click());
+    check(await kp.evaluate(() => !window.__xboxKeyboard.isOpen()), 'checkboxes never open the keyboard');
+    await kp.close();
+  }
+
   // a fake controller the test can press, installed before the shim
   await pg.addInitScript(() => {
     const pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], timestamp: 0,
@@ -95,7 +154,7 @@ if (chromium) {
     navigator.getGamepads = () => [pad];
   });
   await pg.addInitScript(shimSrc);
-  await pg.goto(base + 'index.html?platform=xbox');
+  await pg.goto(base + 'index.html?platform=xbox', { waitUntil: 'domcontentloaded', timeout: 120000 });
   let titleUp = false;
   try { await pg.waitForSelector('#title:not([hidden])', { state: 'visible', timeout: 120000 }); titleUp = true; } catch {}
   check(titleUp, 'title screen comes up offline');
